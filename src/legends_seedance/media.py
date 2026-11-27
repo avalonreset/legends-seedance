@@ -200,7 +200,6 @@ def probe_media(path: str | pathlib.Path, model: str = "2.5") -> MediaProbe:
     raw = subprocess.check_output(
         ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", "--", str(p)],
         text=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     info = json.loads(raw)
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
@@ -246,8 +245,7 @@ def probe_media(path: str | pathlib.Path, model: str = "2.5") -> MediaProbe:
 def _run_logged(args: Sequence[str | pathlib.Path], log_path: pathlib.Path) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "w", encoding="utf-8") as f:
-        subprocess.run([str(a) for a in args], stdout=f, stderr=subprocess.STDOUT, check=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        subprocess.run([str(a) for a in args], stdout=f, stderr=subprocess.STDOUT, check=True)
 
 
 def strip_audio_copy(src_mp4: str | pathlib.Path, dst_mp4: str | pathlib.Path) -> pathlib.Path:
@@ -257,7 +255,7 @@ def strip_audio_copy(src_mp4: str | pathlib.Path, dst_mp4: str | pathlib.Path) -
     tmp_out = _atomic_tmp_path(dst)
     try:
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src_r), "-c:v", "copy", "-an", str(tmp_out)],
-                       check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                       check=True)
         os.replace(tmp_out, dst)
     except BaseException:
         tmp_out.unlink(missing_ok=True)
@@ -403,8 +401,7 @@ def _build_comparison_sheet_impl(
         rp = tmp / f"r_{fnum:04d}.jpg"
         for src, dst in ((left_video, lp), (right_video, rp)):
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", f"select=eq(n\\,{fnum})",
-                            "-vframes", "1", "-q:v", "2", str(dst)], check=True,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                            "-vframes", "1", "-q:v", "2", str(dst)], check=True)
         with Image.open(lp) as _iml:
             im_l = _iml.convert("RGB")
         with Image.open(rp) as _imr:

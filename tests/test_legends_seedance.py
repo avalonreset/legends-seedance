@@ -409,9 +409,12 @@ def test_finish_same_frame_count(tmp_path):
     assert res.frames == 10
 
 
-def test_no_window_flag_guarded():
-    src = (ROOT / "src" / "legends_seedance" / "media.py").read_text(encoding="utf-8")
-    assert 'getattr(subprocess, "CREATE_NO_WINDOW", 0)' in src
+def test_no_hidden_window_flags():
+    # EDR hygiene: plain subprocess calls only, no hidden console window flags.
+    banned = ("CREATE_NO" + "_WINDOW", "0x0800" + "0000", "creation" + "flags")
+    for p in (ROOT / "src" / "legends_seedance").rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        assert not any(b in text for b in banned), p.name
 
 
 # --- CLI surface ---
@@ -438,7 +441,7 @@ def test_repo_hygiene_no_private_leaks_or_dashes():
                  "legends" + "-chrome", "E:" + bs, "C:" + bs + "Users", chr(0x2014), chr(0x2013),
                  "M00" + "3", "EMPIRICAL" + "-RUN-LEDGER", "product" + "ions"]
     paths = list((ROOT / "src").rglob("*.py")) + list((ROOT / "docs").rglob("*.md")) + \
-        [ROOT / "SKILL.md", ROOT / "README.md", ROOT / "pyproject.toml"]
+        [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "pyproject.toml"]
     offenders = []
     for p in paths:
         text = p.read_text(encoding="utf-8")
@@ -577,3 +580,14 @@ def test_qc_frames_clamped_on_short_clip(tmp_path):
     assert sheet.exists()
     with Image.open(sheet) as _sheet_im:
         assert _sheet_im.size == (1280, 1440)
+
+
+def test_module_contract_shape():
+    assert (ROOT / ".legends-module").read_text(encoding="utf-8").strip() == "legends-seedance"
+    assert not (ROOT / "SKILL.md").exists()
+    assert sorted(p.name for p in (ROOT / "skills").iterdir()) == ["cto-legends"]
+    assert sorted(p.name for p in (ROOT / "skills" / "cto-legends").iterdir()) == ["SKILL.md"]
+    pin = (ROOT / ".legends-router-pin").read_text(encoding="utf-8").strip()
+    assert len(pin) == 40 and all(c in "0123456789abcdef" for c in pin)
+    assert "Agent setup (via `cto-legends`)" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## [0.1.0]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

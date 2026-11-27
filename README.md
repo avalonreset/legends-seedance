@@ -1,4 +1,20 @@
-# legends-seedance
+# ![legends-seedance](assets/banner.webp)
+
+[![release](https://img.shields.io/github/v/release/avalonreset/legends-seedance?label=release&sort=date&style=flat-square&labelColor=000000&color=ff0000)](https://github.com/avalonreset/legends-seedance/releases/latest)
+[![checks](https://img.shields.io/github/actions/workflow/status/avalonreset/legends-seedance/ci.yml?branch=main&label=checks&style=flat-square&labelColor=000000)](https://github.com/avalonreset/legends-seedance/actions/workflows/ci.yml)
+[![license](https://img.shields.io/github/license/avalonreset/legends-seedance?label=license&style=flat-square&labelColor=000000&color=666666)](LICENSE)
+
+**Local prep, prompt linting, masking, plate compositing and exact frame finishing for ByteDance Seedance 2.0 and 2.5, built for coding agents.**
+
+## `>_ agent handoff`
+
+Paste this into your coding agent, then talk to it in plain english about the shot you want to fix.
+
+```text
+Install or update legends-seedance via cto-legends (https://github.com/avalonreset/cto-legends): run `cto-legends install legends-seedance --apply`, then `cto-legends handoff legends-seedance` and follow the returned recipe to verify `legends-seedance doctor`.
+```
+
+## What it is
 
 Generalist VFX and prompt kit for ByteDance Seedance 2.0 and 2.5.
 Runs locally on Windows, macOS, and Linux. No credentials, no network
@@ -23,10 +39,16 @@ Dreamina, TopView, or any other Seedance host.
 ## Install
 
 ```bash
-pip install legends-seedance
-pip install "legends-seedance[opencv]"   # optional fast dilation
-pip install "legends-seedance[sam2]"     # optional SAM 2.1 tracking
-pip install -e ".[dev]"                  # from a checkout, with tests
+# Recommended for agents: install through the cto-legends router
+cto-legends install legends-seedance --apply
+
+# Standalone from the tagged GitHub release
+pip install "legends-seedance @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"
+pip install "legends-seedance[opencv] @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"  # optional fast dilation
+pip install "legends-seedance[sam2] @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"    # optional SAM 2.1 tracking
+
+# From a checkout, with tests
+pip install -e ".[dev]"
 ```
 
 Requires Python 3.10+ and ffmpeg (with ffprobe) on PATH.
@@ -95,7 +117,20 @@ AAC priming overflow past the 30s limit. `probe` warns automatically.
 ## Docs
 
 - [Seedance Master Playbook](docs/SEEDANCE-MASTER-PLAYBOOK.md)
-- [Agent skill](SKILL.md)
+- [Agent recipe](docs/AGENT-RECIPE.md)
+- [Changelog](CHANGELOG.md)
+
+## Agent setup (via `cto-legends`)
+
+Part of [`cto-legends`](https://github.com/avalonreset/cto-legends). The central router skill is vendored at [skills/cto-legends/SKILL.md](skills/cto-legends/SKILL.md); this module does not register a separate host skill or run a background daemon.
+
+```sh
+cto-legends install legends-seedance --apply
+cto-legends handoff legends-seedance
+cto-legends run legends-seedance -- doctor --json
+```
+
+Then follow [docs/AGENT-RECIPE.md](docs/AGENT-RECIPE.md).
 
 ## License
 

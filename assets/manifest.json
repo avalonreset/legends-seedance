@@ -1,0 +1,31 @@
+{
+  "product": "legends-seedance",
+  "banner_template": "legends-type-v1",
+  "social_template": "legends-social-v1",
+  "subtitle": "seedance 2.0 and 2.5 prompt linting, masking, plate compositing and exact frame finishing for agents",
+  "font": "Legends Regular",
+  "font_sha256": "3769f0f76477a7d9e2e6cb40422dedacb56c9ab1a6f7beee89b2b9ba6b8091ee",
+  "font_redistributed": false,
+  "files": [
+    {
+      "name": "banner.png",
+      "bytes": 70466,
+      "sha256": "4f3bb2fdd5296b381bcca171d238d35780de54ba927523175a9adfffa20c1a67"
+    },
+    {
+      "name": "banner.webp",
+      "bytes": 26180,
+      "sha256": "bc98d8c16b64069b846e0ff09089de1a1181c363076c1a9f55c9fd2fdde8d9b4"
+    },
+    {
+      "name": "preview.png",
+      "bytes": 26033,
+      "sha256": "b5e558e11ba783afa52903baff548a4f37a4173394cddfa760127921e39ce11a"
+    },
+    {
+      "name": "social-preview.png",
+      "bytes": 30166,
+      "sha256": "10ed6cfe59c489d9553c0ef25c3eaf403a6069e020b1db7b8d27a582f82450dd"
+    }
+  ]
+}

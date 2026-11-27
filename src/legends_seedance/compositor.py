@@ -130,8 +130,8 @@ def _composite_patch_onto_plate_impl(
             shutil.rmtree(d)
         d.mkdir(parents=True)
 
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(base_p), "-fps_mode", "passthrough", str(b_dir / "%08d.png")], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(patch_p), "-fps_mode", "passthrough", str(p_dir / "%08d.png")], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(base_p), "-fps_mode", "passthrough", str(b_dir / "%08d.png")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(patch_p), "-fps_mode", "passthrough", str(p_dir / "%08d.png")], check=True)
 
     b_pngs = sorted(b_dir.glob("*.png"))
     p_pngs = sorted(p_dir.glob("*.png"))
@@ -194,8 +194,8 @@ def _composite_patch_onto_plate_impl(
     tmp_out = _atomic_tmp_path(out_p)
     enc += ["-movflags", "+faststart", tmp_out]
     try:
-        subprocess.run([str(a) for a in enc], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_out), "-f", "null", "-"], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        subprocess.run([str(a) for a in enc], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_out), "-f", "null", "-"], check=True)
         os.replace(tmp_out, out_p)
     except BaseException:
         tmp_out.unlink(missing_ok=True)

@@ -1,11 +1,6 @@
----
-name: legends-seedance
-description: Generalist VFX and prompt skill for ByteDance Seedance 2.0 and 2.5 (Video Edit, Omni Reference, anti-pass-through masking, SAM 2.1 tracking, feathered plate compositing, RIFE temporal lock, prompt linting). Load before any Seedance generation or edit on any host.
----
+# Legends Seedance agent recipe
 
-# Legends Seedance
-
-Standalone skill for Claude Code, Cursor, Codex, Gemini, and OpenCode.
+Agent recipe for Claude Code, Cursor, Codex, Gemini, and OpenCode, loaded through `cto-legends handoff legends-seedance`.
 Host-agnostic: BytePlus ModelArk, fal.ai, Replicate, WaveSpeedAI,
 Dreamina, TopView. Read `docs/SEEDANCE-MASTER-PLAYBOOK.md` for depth.
 

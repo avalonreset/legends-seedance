@@ -367,7 +367,6 @@ def _create_masked_video_impl(
     subprocess.run(
         ["ffmpeg", "-v", "error", "-i", str(src), "-fps_mode", "passthrough", str(in_dir / "%08d.png")],
         check=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     pngs = sorted(in_dir.glob("*.png"))
     total = len(pngs)
@@ -449,10 +448,9 @@ def _create_masked_video_impl(
                 str(tmp_out),
             ],
             check=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_out), "-f", "null", "-"],
-                       check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                       check=True)
         os.replace(tmp_out, out)
     except BaseException:
         tmp_out.unlink(missing_ok=True)

@@ -17,3 +17,5 @@ Thumbs.db
 _mask_work/
 _comp_work/
 
+# House artwork is tracked
+!assets/*.png
