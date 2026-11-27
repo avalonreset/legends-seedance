@@ -191,7 +191,7 @@ short prompt. Lint with `--silent` to enforce it mechanically.
 
 ### 30 second beat-locked clip
 
-Build to 719 frames at 24 fps (29.94s effective), keep under the
+Build to 719 frames at 24 fps (29.96s effective), keep under the
 29.96s AAC priming cap, probe before upload, finish to the exact
 frame count after return so edits land on the beat.
 

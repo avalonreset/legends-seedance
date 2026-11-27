@@ -9,6 +9,8 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from typing import Literal, Optional, Sequence, Tuple
 
@@ -31,7 +33,38 @@ RES_MULTIPLIERS = {"480p": 0.35, "720p": 0.55, "1080p": 1.0}
 
 RIFE_ENV_BIN = "LEGENDS_SEEDANCE_RIFE_BIN"
 RIFE_ENV_DIRS = ("LEGENDS_SEEDANCE_RIFE_DIR", "RIFE_NCNN_VULKAN")
-RIFE_BINARY_NAMES = ("rife-ncnn-vulkan", "rife-ncnn-vulkan.exe", "waifu2x-extension-gui")
+RIFE_BINARY_NAMES = ("rife-ncnn-vulkan", "rife-ncnn-vulkan.exe")
+
+def _resolve_input_file(p) -> pathlib.Path:
+    """Resolve a user-supplied input path, rejecting URLs and missing files."""
+    if p is None:
+        raise FileNotFoundError("Input media path is required")
+    rp = pathlib.Path(p).expanduser().resolve()
+    if not rp.is_file():
+        raise FileNotFoundError(rp)
+    return rp
+
+
+def _resolve_output_path(p) -> pathlib.Path:
+    if p is None:
+        raise ValueError("Output path is required")
+    return pathlib.Path(p).expanduser().resolve()
+
+
+def _guard_distinct(in_path, out_path) -> None:
+    if pathlib.Path(in_path).expanduser().resolve() == pathlib.Path(out_path).expanduser().resolve():
+        raise ValueError("Input and output paths must differ")
+
+
+def _atomic_tmp_path(out_path):
+    import tempfile as _tf
+    out_path = pathlib.Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    suffix = out_path.suffix or ".tmp"
+    fd, name = _tf.mkstemp(prefix=".legends_seedance_tmp_", suffix=suffix, dir=str(out_path.parent))
+    os.close(fd) if "os" in globals() else __import__("os").close(fd)
+    return pathlib.Path(name)
+
 
 
 def model_bounds(model: str = "2.5") -> dict:
@@ -50,7 +83,7 @@ def check_duration_bounds(duration_s: float, model: str = "2.5") -> dict:
     if aac_priming_risk(duration_s):
         warnings.append(
             f"AAC priming overflow risk: {duration_s:.3f}s exceeds the {AAC_PRIMING_CAP_S}s "
-            "priming cap. Trim to 719 frames at 24 fps (29.94s) before upload."
+            "priming cap. Trim to 719 frames at 24 fps (29.96s) before upload."
         )
     return {
         "model": str(model),
@@ -161,14 +194,13 @@ def estimate_topview_cost(duration_s: float, resolution: str = "1080p") -> float
 
 def probe_media(path: str | pathlib.Path, model: str = "2.5") -> MediaProbe:
     """Measure decoded frames, fps, audio, file size, and model bounds."""
-    p = pathlib.Path(path)
-    if not p.exists():
-        raise FileNotFoundError(f"Media file not found: {p}")
+    p = _resolve_input_file(path)
     if not shutil.which("ffprobe"):
         raise RuntimeError("ffprobe not found on PATH. Install ffmpeg first.")
     raw = subprocess.check_output(
-        ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", str(p)],
+        ["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", "--", str(p)],
         text=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     info = json.loads(raw)
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
@@ -219,10 +251,17 @@ def _run_logged(args: Sequence[str | pathlib.Path], log_path: pathlib.Path) -> N
 
 
 def strip_audio_copy(src_mp4: str | pathlib.Path, dst_mp4: str | pathlib.Path) -> pathlib.Path:
-    dst = pathlib.Path(dst_mp4)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src_mp4), "-c:v", "copy", "-an", str(dst)],
-                   check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    src_r = _resolve_input_file(src_mp4)
+    dst = _resolve_output_path(dst_mp4)
+    _guard_distinct(src_r, dst)
+    tmp_out = _atomic_tmp_path(dst)
+    try:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src_r), "-c:v", "copy", "-an", str(tmp_out)],
+                       check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        os.replace(tmp_out, dst)
+    except BaseException:
+        tmp_out.unlink(missing_ok=True)
+        raise
     return dst
 
 
@@ -246,7 +285,7 @@ def _ffmpeg_minterpolate_frames(inp_dir: pathlib.Path, out_dir: pathlib.Path, n_
         shutil.copy2(produced[src_idx], out_dir / f"{i + 1:08d}.png")
 
 
-def rife_retime_video(
+def _rife_retime_video_impl(
     src_mp4: str | pathlib.Path,
     out_mp4: str | pathlib.Path,
     target_frames: int,
@@ -261,7 +300,12 @@ def rife_retime_video(
     retime_backend: str = "auto",
 ) -> MediaProbe:
     """Retime a clip to exact target_frames via portable RIFE, with ffmpeg fallback."""
-    work = pathlib.Path(work_dir)
+    src_mp4 = _resolve_input_file(src_mp4)
+    if audio_wav:
+        audio_wav = _resolve_input_file(audio_wav)
+    out_mp4 = _resolve_output_path(out_mp4)
+    _guard_distinct(src_mp4, out_mp4)
+    work = pathlib.Path(work_dir).expanduser().resolve()
     inp_dir = work / "rife-in"
     out_dir = work / f"rife-out-{target_frames}"
     for d in (inp_dir, out_dir):
@@ -315,13 +359,19 @@ def rife_retime_video(
             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
     if audio_wav:
         enc += ["-c:a", "aac", "-b:a", "320k"]
-    enc += ["-movflags", "+faststart", out_path]
-    _run_logged(enc, work / "encode.log")
-    _run_logged(["ffmpeg", "-v", "error", "-i", out_path, "-f", "null", "-"], work / "decode.log")
+    tmp_out = _atomic_tmp_path(out_path)
+    enc += ["-movflags", "+faststart", tmp_out]
+    try:
+        _run_logged(enc, work / "encode.log")
+        _run_logged(["ffmpeg", "-v", "error", "-i", tmp_out, "-f", "null", "-"], work / "decode.log")
+        os.replace(tmp_out, out_path)
+    except BaseException:
+        tmp_out.unlink(missing_ok=True)
+        raise
     return probe_media(out_path)
 
 
-def build_comparison_sheet(
+def _build_comparison_sheet_impl(
     left_video: str | pathlib.Path,
     right_video: str | pathlib.Path,
     out_jpg: str | pathlib.Path,
@@ -333,7 +383,17 @@ def build_comparison_sheet(
     roi: Optional[Tuple[int, int, int, int]] = None,
     work_dir: Optional[str | pathlib.Path] = None,
 ) -> pathlib.Path:
-    tmp = pathlib.Path(work_dir) if work_dir else pathlib.Path(out_jpg).parent / "_qc_tmp"
+    left_video = _resolve_input_file(left_video)
+    right_video = _resolve_input_file(right_video)
+    out_jpg = _resolve_output_path(out_jpg)
+    _guard_distinct(left_video, out_jpg)
+    _guard_distinct(right_video, out_jpg)
+    try:
+        _frames = min(probe_media(left_video).frames, probe_media(right_video).frames)
+    except Exception:
+        _frames = 0
+    frame_indices = [max(0, min(int(f), _frames - 1)) if _frames > 0 else max(0, int(f)) for f in frame_indices]
+    tmp = pathlib.Path(work_dir).expanduser().resolve()
     tmp.mkdir(parents=True, exist_ok=True)
     tile_w, tile_h = 640, 360
     sheet = Image.new("RGB", (tile_w * 2, tile_h * len(frame_indices)), (10, 10, 10))
@@ -345,8 +405,10 @@ def build_comparison_sheet(
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", f"select=eq(n\\,{fnum})",
                             "-vframes", "1", "-q:v", "2", str(dst)], check=True,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        im_l = Image.open(lp).convert("RGB")
-        im_r = Image.open(rp).convert("RGB")
+        with Image.open(lp) as _iml:
+            im_l = _iml.convert("RGB")
+        with Image.open(rp) as _imr:
+            im_r = _imr.convert("RGB")
         if roi is not None:
             im_l = im_l.crop(roi)
             im_r = im_r.crop(roi)
@@ -361,5 +423,29 @@ def build_comparison_sheet(
         draw.text((tile_w + 8, y0 + 8), f"{right_label} f={fnum} ({fnum / fps:.2f}s)", fill=(0, 255, 255))
     out_path = pathlib.Path(out_jpg)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(out_path, quality=92)
+    tmp_out = _atomic_tmp_path(out_path)
+    try:
+        sheet.save(tmp_out, quality=92)
+        os.replace(tmp_out, out_path)
+    except BaseException:
+        tmp_out.unlink(missing_ok=True)
+        raise
     return out_path
+
+
+def rife_retime_video(src_mp4, out_mp4, target_frames, **kwargs):
+    """Retime wrapper: uses system temp when work_dir is not supplied."""
+    with ExitStack() as stack:
+        if not kwargs.get("work_dir"):
+            kwargs["work_dir"] = stack.enter_context(
+                tempfile.TemporaryDirectory(prefix="legends_seedance_"))
+        return _rife_retime_video_impl(src_mp4, out_mp4, target_frames, **kwargs)
+
+
+def build_comparison_sheet(left_video, right_video, out_jpg, frame_indices, **kwargs):
+    """QC sheet wrapper: uses system temp when work_dir is not supplied."""
+    with ExitStack() as stack:
+        if not kwargs.get("work_dir"):
+            kwargs["work_dir"] = stack.enter_context(
+                tempfile.TemporaryDirectory(prefix="legends_seedance_"))
+        return _build_comparison_sheet_impl(left_video, right_video, out_jpg, frame_indices, **kwargs)

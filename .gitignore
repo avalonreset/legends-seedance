@@ -14,7 +14,6 @@ build/
 .DS_Store
 Thumbs.db
 
-.tmp-stage1-radar/
 _mask_work/
 _comp_work/
 

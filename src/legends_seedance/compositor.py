@@ -8,14 +8,48 @@ Gaussian spatial feathering and linear temporal fade-in/fade-out.
 
 from __future__ import annotations
 
+import os
 import pathlib
 import shutil
+import tempfile
+from contextlib import ExitStack
 import subprocess
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageFilter
+
+
+def _resolve_input_file(p) -> pathlib.Path:
+    """Resolve a user-supplied input path, rejecting URLs and missing files."""
+    if p is None:
+        raise FileNotFoundError("Input media path is required")
+    rp = pathlib.Path(p).expanduser().resolve()
+    if not rp.is_file():
+        raise FileNotFoundError(rp)
+    return rp
+
+
+def _resolve_output_path(p) -> pathlib.Path:
+    if p is None:
+        raise ValueError("Output path is required")
+    return pathlib.Path(p).expanduser().resolve()
+
+
+def _guard_distinct(in_path, out_path) -> None:
+    if pathlib.Path(in_path).expanduser().resolve() == pathlib.Path(out_path).expanduser().resolve():
+        raise ValueError("Input and output paths must differ")
+
+
+def _atomic_tmp_path(out_path):
+    import tempfile as _tf
+    out_path = pathlib.Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    suffix = out_path.suffix or ".tmp"
+    fd, name = _tf.mkstemp(prefix=".legends_seedance_tmp_", suffix=suffix, dir=str(out_path.parent))
+    os.close(fd)
+    return pathlib.Path(name)
 
 
 @dataclass
@@ -63,7 +97,7 @@ def temporal_weight(frame_idx: int, start_frame: int, end_frame: int, fade_frame
     return min(in_w, out_w)
 
 
-def composite_patch_onto_plate(
+def _composite_patch_onto_plate_impl(
     base_plate_mp4: str | pathlib.Path,
     patch_mp4: str | pathlib.Path,
     out_mp4: str | pathlib.Path,
@@ -80,10 +114,14 @@ def composite_patch_onto_plate(
     work_dir: Optional[str | pathlib.Path] = None,
 ) -> CompositeResult:
     """Feather-composite patch_mp4 onto base_plate_mp4 strictly inside roi and [start_frame, end_frame]."""
-    base_p = pathlib.Path(base_plate_mp4)
-    patch_p = pathlib.Path(patch_mp4)
-    out_p = pathlib.Path(out_mp4)
-    work = pathlib.Path(work_dir) if work_dir else out_p.parent / "_comp_work"
+    base_p = _resolve_input_file(base_plate_mp4)
+    patch_p = _resolve_input_file(patch_mp4)
+    out_p = _resolve_output_path(out_mp4)
+    _guard_distinct(base_p, out_p)
+    _guard_distinct(patch_p, out_p)
+    if audio_wav:
+        audio_wav = _resolve_input_file(audio_wav)
+    work = pathlib.Path(work_dir).expanduser().resolve()
     b_dir = work / "base"
     p_dir = work / "patch"
     o_dir = work / "out"
@@ -100,10 +138,11 @@ def composite_patch_onto_plate(
     if len(b_pngs) != len(p_pngs):
         raise ValueError(f"Frame count mismatch: base={len(b_pngs)} vs patch={len(p_pngs)}. RIFE-align patch first.")
 
-    sample = Image.open(b_pngs[0]).convert("RGB")
+    with Image.open(b_pngs[0]) as _sample:
+        sample = _sample.convert("RGB")
     w, h = sample.size
     spatial_alpha = build_feathered_roi_alpha(w, h, roi, feather_px=feather_px)
-    m_dir_p = pathlib.Path(mask_dir) if mask_dir else None
+    m_dir_p = pathlib.Path(mask_dir).expanduser().resolve() if mask_dir else None
 
     comp_count = 0
     for idx, (bp, pp) in enumerate(zip(b_pngs, p_pngs)):
@@ -112,8 +151,10 @@ def composite_patch_onto_plate(
         if tw <= 0.0:
             shutil.copy2(bp, dst)
             continue
-        b_arr = np.array(Image.open(bp).convert("RGB"), dtype=np.float32)
-        p_im = Image.open(pp).convert("RGB")
+        with Image.open(bp) as _bim:
+            b_arr = np.array(_bim.convert("RGB"), dtype=np.float32)
+        with Image.open(pp) as _pim:
+            p_im = _pim.convert("RGB")
         if p_im.size != (w, h):
             p_im = p_im.resize((w, h), Image.Resampling.LANCZOS)
         p_arr = np.array(p_im, dtype=np.float32)
@@ -121,7 +162,8 @@ def composite_patch_onto_plate(
         if m_dir_p is not None:
             mp = m_dir_p / bp.name
             if mp.exists():
-                m_im = Image.open(mp).convert("L")
+                with Image.open(mp) as _mim:
+                    m_im = _mim.convert("L")
                 if m_im.size != (w, h):
                     m_im = m_im.resize((w, h), Image.Resampling.BILINEAR)
                 rem = mask_dilate_px
@@ -149,9 +191,15 @@ def composite_patch_onto_plate(
     ]
     if audio_wav:
         enc += ["-c:a", "aac", "-b:a", "320k"]
-    enc += ["-movflags", "+faststart", out_p]
-    subprocess.run([str(a) for a in enc], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    subprocess.run(["ffmpeg", "-v", "error", "-i", str(out_p), "-f", "null", "-"], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    tmp_out = _atomic_tmp_path(out_p)
+    enc += ["-movflags", "+faststart", tmp_out]
+    try:
+        subprocess.run([str(a) for a in enc], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_out), "-f", "null", "-"], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        os.replace(tmp_out, out_p)
+    except BaseException:
+        tmp_out.unlink(missing_ok=True)
+        raise
 
     return CompositeResult(
         output_video=str(out_p),
@@ -161,3 +209,12 @@ def composite_patch_onto_plate(
         feather_px=feather_px,
         temporal_fade=temporal_fade,
     )
+
+
+def composite_patch_onto_plate(base_plate_mp4, patch_mp4, out_mp4, **kwargs):
+    """Compositor wrapper: uses system temp when work_dir is not supplied."""
+    with ExitStack() as stack:
+        if not kwargs.get("work_dir"):
+            kwargs["work_dir"] = stack.enter_context(
+                tempfile.TemporaryDirectory(prefix="legends_seedance_"))
+        return _composite_patch_onto_plate_impl(base_plate_mp4, patch_mp4, out_mp4, **kwargs)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import subprocess
 import sys
 from typing import Sequence
 
@@ -168,6 +169,15 @@ def _cmd_finish(args: argparse.Namespace) -> int:
 
 
 def _cmd_refcard(args: argparse.Namespace) -> int:
+    if args.action == "crop" and (not getattr(args, "input", None) or getattr(args, "box", None) is None or not getattr(args, "out", None)):
+        print("error: refcard crop requires --input, --box and --out", file=sys.stderr)
+        return 2
+    if args.action == "two-panel" and (not getattr(args, "left", None) or not getattr(args, "right", None) or not getattr(args, "out", None)):
+        print("error: refcard two-panel requires --left, --right and --out", file=sys.stderr)
+        return 2
+    if args.action == "strip-audio" and (not getattr(args, "input", None) or not getattr(args, "out", None)):
+        print("error: refcard strip-audio requires --input and --out", file=sys.stderr)
+        return 2
     if args.action == "crop":
         p = crop_borderless_macro(args.input, args.out, args.box, upscale=args.upscale, trim_px=args.trim)
         print(json.dumps({"ok": True, "out": str(p)}))
@@ -180,10 +190,21 @@ def _cmd_refcard(args: argparse.Namespace) -> int:
         p = strip_audio_copy(args.input, args.out)
         print(json.dumps({"ok": True, "out": str(p)}))
         return 0
-    return 1
+    return 2
 
 
 def _cmd_compile(args: argparse.Namespace) -> int:
+    _required = {
+        "surgical": ("old", "new"),
+        "character": ("old", "new"),
+        "creative": ("new",),
+        "side-profile": ("new",),
+    }.get(args.template, ("new",))
+    _missing = [n for n in _required if not str(getattr(args, n, "") or "").strip()]
+    if _missing:
+        print("error: compile --template " + str(args.template) + " requires "
+              + ", ".join("--" + n for n in _missing), file=sys.stderr)
+        return 2
     if args.template == "surgical":
         text = compile_surgical_edit(
             SurgicalEditSpec(
@@ -202,7 +223,7 @@ def _cmd_compile(args: argparse.Namespace) -> int:
                              lighting=args.lighting, constraints=args.constraints)
         )
     elif args.template == "side-profile":
-        text = compile_side_profile_lock(args.new, args.physics or "")
+        text = compile_side_profile_lock(args.new, args.physics or "", lighting=args.lighting or "")
     else:
         text = compile_character_swap(
             CharacterSwapSpec(
@@ -225,6 +246,8 @@ def _cmd_compile(args: argparse.Namespace) -> int:
         mode="surgical_edit" if args.template == "surgical" else "video_edit",
         silent_clip=args.silent,
         expect_masked_region=args.masked,
+        max_chars=getattr(args, "max_chars", 2000),
+        model=getattr(args, "model", "2.5"),
     )
     print(json.dumps({"prompt": text, "lint": rep.to_dict()}, indent=2))
     return 0 if rep.ok else 2
@@ -340,12 +363,12 @@ def build_parser() -> argparse.ArgumentParser:
     sk.add_argument("--max-chars", type=int, default=2000)
     sk.add_argument("--json", action="store_true", help="Print structured JSON (default output is JSON)")
     sk.add_argument("--window", default="1.4s to 2.5s")
-    sk.add_argument("--old", required=True)
-    sk.add_argument("--new", required=True)
+    sk.add_argument("--old", default="")
+    sk.add_argument("--new", default="")
     sk.add_argument("--physics", default="")
     sk.add_argument("--wardrobe", default="")
     sk.add_argument("--framing", default="")
-    sk.add_argument("--lighting", required=True)
+    sk.add_argument("--lighting", default="")
     sk.add_argument("--preserve", default="")
     sk.add_argument("--constraints")
     sk.add_argument("--silent", action="store_true")
@@ -361,6 +384,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
+    except subprocess.CalledProcessError as exc:
+        print(f"error: command failed with exit code {exc.returncode}", file=sys.stderr)
+        return 1
     except (FileNotFoundError, RuntimeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

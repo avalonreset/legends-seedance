@@ -13,8 +13,12 @@ every other frame and region of @Video1 pixel-locked.
 
 from __future__ import annotations
 
+import os
 import pathlib
+import re
 import shutil
+import tempfile
+from contextlib import ExitStack
 import subprocess
 from collections import deque
 from dataclasses import dataclass
@@ -22,6 +26,37 @@ from typing import Literal, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+
+def _resolve_input_file(p) -> pathlib.Path:
+    """Resolve a user-supplied input path, rejecting URLs and missing files."""
+    if p is None:
+        raise FileNotFoundError("Input media path is required")
+    rp = pathlib.Path(p).expanduser().resolve()
+    if not rp.is_file():
+        raise FileNotFoundError(rp)
+    return rp
+
+
+def _resolve_output_path(p) -> pathlib.Path:
+    if p is None:
+        raise ValueError("Output path is required")
+    return pathlib.Path(p).expanduser().resolve()
+
+
+def _guard_distinct(in_path, out_path) -> None:
+    if pathlib.Path(in_path).expanduser().resolve() == pathlib.Path(out_path).expanduser().resolve():
+        raise ValueError("Input and output paths must differ")
+
+
+def _atomic_tmp_path(out_path):
+    import tempfile as _tf
+    out_path = pathlib.Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    suffix = out_path.suffix or ".tmp"
+    fd, name = _tf.mkstemp(prefix=".legends_seedance_tmp_", suffix=suffix, dir=str(out_path.parent))
+    os.close(fd)
+    return pathlib.Path(name)
 
 MaskMode = Literal["color_red", "color", "box", "ellipse", "sam2"]
 
@@ -211,7 +246,10 @@ def run_sam2_video_masks(
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
 
-    frames = [Image.open(p).convert("RGB") for p in frame_paths]
+    frames = []
+    for _p in frame_paths:
+        with Image.open(_p) as _im:
+            frames.append(_im.convert("RGB"))
     w, h = frames[0].size
 
     processor = Sam2VideoProcessor.from_pretrained(model_id)
@@ -286,7 +324,7 @@ def run_sam2_video_masks(
     return out_masks
 
 
-def create_masked_video(
+def _create_masked_video_impl(
     src_mp4: str | pathlib.Path,
     out_mp4: str | pathlib.Path,
     preview_jpg: str | pathlib.Path,
@@ -313,10 +351,12 @@ def create_masked_video(
     preview_frames: Optional[Sequence[int]] = None,
 ) -> MaskResult:
     """Generate a silent masked MP4 with high-contrast inpaint mask on [start_frame, end_frame] + visual preview sheet."""
-    src = pathlib.Path(src_mp4)
-    out = pathlib.Path(out_mp4)
-    prev = pathlib.Path(preview_jpg)
-    work = pathlib.Path(work_dir) if work_dir else out.parent / "_mask_work"
+    src = _resolve_input_file(src_mp4)
+    out = _resolve_output_path(out_mp4)
+    prev = _resolve_output_path(preview_jpg)
+    _guard_distinct(src, out)
+    _guard_distinct(src, prev)
+    work = pathlib.Path(work_dir).expanduser().resolve()
     in_dir = work / "in"
     out_dir = work / "out"
     for d in (in_dir, out_dir):
@@ -338,11 +378,12 @@ def create_masked_video(
     mask_arr_val = np.array(mask_rgb, dtype=np.uint8)
     masked_count = 0
 
-    m_dir_path = pathlib.Path(mask_dir) if mask_dir else None
+    m_dir_path = pathlib.Path(mask_dir).expanduser().resolve() if mask_dir else None
     if m_dir_path is not None:
-        if m_dir_path.exists():
-            shutil.rmtree(m_dir_path)
-        m_dir_path.mkdir(parents=True)
+        m_dir_path.mkdir(parents=True, exist_ok=True)
+        for _old in m_dir_path.glob("*.png"):
+            if re.fullmatch(r"[0-9]{8}\.png", _old.name):
+                _old.unlink()
 
     sam2_masks: dict[int, np.ndarray] = {}
     if mode == "sam2":
@@ -366,7 +407,8 @@ def create_masked_video(
     for idx, p in enumerate(pngs):
         dst_p = out_dir / p.name
         if start_frame <= idx <= end_frame:
-            im = Image.open(p).convert("RGB")
+            with Image.open(p) as _im:
+                im = _im.convert("RGB")
             arr = np.array(im, dtype=np.uint8)
             if mode == "sam2":
                 m = sam2_masks.get(idx, np.zeros(arr.shape[:2], dtype=bool))
@@ -394,19 +436,27 @@ def create_masked_video(
 
     out.parent.mkdir(parents=True, exist_ok=True)
     crf = "20" if total > 240 else "14"
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-v", "error",
-            "-framerate", str(fps), "-i", str(out_dir / "%08d.png"),
-            "-an",
-            "-c:v", "libx264", "-preset", "fast", "-crf", crf, "-pix_fmt", "yuv420p",
-            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-            "-movflags", "+faststart",
-            str(out),
-        ],
-        check=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    tmp_out = _atomic_tmp_path(out)
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-v", "error",
+                "-framerate", str(fps), "-i", str(out_dir / "%08d.png"),
+                "-an",
+                "-c:v", "libx264", "-preset", "fast", "-crf", crf, "-pix_fmt", "yuv420p",
+                "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                "-movflags", "+faststart",
+                str(tmp_out),
+            ],
+            check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_out), "-f", "null", "-"],
+                       check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        os.replace(tmp_out, out)
+    except BaseException:
+        tmp_out.unlink(missing_ok=True)
+        raise
 
     # Build 4-row paired preview sheet (BASE left vs MASKED right) inside the active window
     if preview_frames is None:
@@ -424,8 +474,10 @@ def create_masked_video(
     sheet = Image.new("RGB", (tile_w * 2, tile_h * len(picks)), (10, 10, 10))
     draw = ImageDraw.Draw(sheet)
     for ridx, fnum in enumerate(picks):
-        im_orig = Image.open(pngs[fnum]).convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
-        im_mask = Image.open(out_dir / pngs[fnum].name).convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+        with Image.open(pngs[fnum]) as _io:
+            im_orig = _io.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+        with Image.open(out_dir / pngs[fnum].name) as _im2:
+            im_mask = _im2.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
         y0 = ridx * tile_h
         sheet.paste(im_orig, (0, y0))
         sheet.paste(im_mask, (tile_w, y0))
@@ -435,7 +487,13 @@ def create_masked_video(
         draw.text((tile_w + 8, y0 + 8), f"MASKED f={fnum} ({fnum / fps:.2f}s)", fill=(0, 255, 100))
 
     prev.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(prev, quality=92)
+    tmp_prev = _atomic_tmp_path(prev)
+    try:
+        sheet.save(tmp_prev, quality=92)
+        os.replace(tmp_prev, prev)
+    except BaseException:
+        tmp_prev.unlink(missing_ok=True)
+        raise
 
     return MaskResult(
         masked_video=str(out),
@@ -448,3 +506,12 @@ def create_masked_video(
         mode=mode,
         mask_rgb=mask_rgb,
     )
+
+
+def create_masked_video(src_mp4, out_mp4, preview_jpg, **kwargs):
+    """Masker wrapper: uses system temp when work_dir is not supplied."""
+    with ExitStack() as stack:
+        if not kwargs.get("work_dir"):
+            kwargs["work_dir"] = stack.enter_context(
+                tempfile.TemporaryDirectory(prefix="legends_seedance_"))
+        return _create_masked_video_impl(src_mp4, out_mp4, preview_jpg, **kwargs)

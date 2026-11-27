@@ -22,8 +22,10 @@ from legends_seedance.doctor import run_doctor
 from legends_seedance.linter import MAX_RECOMMENDED_PROMPT_CHARS, lint_prompt
 from legends_seedance.masker import _dilate_bool_mask, compute_frame_mask, create_masked_video, parse_hex_color
 from legends_seedance.media import (
-    aac_priming_risk, check_duration_bounds, estimate_cost, estimate_topview_cost,
-    find_rife_binary, probe_media, rife_retime_video, rife_status, strip_audio_copy,
+    _resolve_input_file as _media_resolve_input_file,
+    aac_priming_risk, build_comparison_sheet, check_duration_bounds, estimate_cost,
+    estimate_topview_cost, find_rife_binary, probe_media, rife_retime_video,
+    rife_status, strip_audio_copy,
 )
 from legends_seedance.refcard import build_two_panel_card, crop_borderless_macro, sample_region_rgb
 
@@ -354,7 +356,8 @@ def test_refcard_crop_and_sample(tmp_path):
     p = tmp_path / "sheet.png"
     Image.new("RGB", (200, 100), (190, 34, 38)).save(p)
     crop = crop_borderless_macro(p, tmp_path / "crop.png", (0.1, 0.1, 0.6, 0.9), upscale=2.0, trim_px=2)
-    assert Image.open(crop).size[0] == 192
+    with Image.open(crop) as _crop_im:
+        assert _crop_im.size[0] == 192
     assert sample_region_rgb(p, (0.2, 0.2, 0.8, 0.8)) == (190, 34, 38)
 
 
@@ -362,7 +365,8 @@ def test_refcard_two_panel_is_169(tmp_path):
     p = tmp_path / "x.png"
     Image.new("RGB", (100, 100), (10, 20, 30)).save(p)
     card = build_two_panel_card(p, p, tmp_path / "two.png")
-    assert Image.open(card).size == (1600, 900)
+    with Image.open(card) as _card_im:
+        assert _card_im.size == (1600, 900)
 
 
 def test_refcard_strip_audio_and_cli(tmp_path, capsys):
@@ -448,3 +452,128 @@ def test_license_and_version():
     assert "Copyright (c) 2026 AVALON RESET LLC" in (ROOT / "LICENSE").read_text(encoding="utf-8")
     import legends_seedance
     assert legends_seedance.__version__ == "0.1.0"
+
+
+# --- Carbon Pass 1 regression tests ---
+
+def test_leading_dash_filename_probe_and_strip(tmp_path):
+    src = _make_synthetic_mp4(tmp_path / "-dash.mp4", frames=12)
+    assert probe_media(src).frames == 12
+    out = strip_audio_copy(src, tmp_path / "dash-out.mp4")
+    assert probe_media(out).frames == 12
+    assert main(["probe", str(src)]) == 0
+
+
+def test_url_and_concat_inputs_rejected(tmp_path):
+    for bad in ("http://example.invalid/clip.mp4", "concat:clip.mp4|clip2.mp4", "https://example.invalid/x.png"):
+        with pytest.raises(FileNotFoundError):
+            _media_resolve_input_file(bad)
+        with pytest.raises(FileNotFoundError):
+            probe_media(bad)
+    with pytest.raises(FileNotFoundError):
+        strip_audio_copy("http://example.invalid/clip.mp4", tmp_path / "o.mp4")
+    with pytest.raises(FileNotFoundError):
+        crop_borderless_macro("http://example.invalid/x.png", tmp_path / "o.png", (0.0, 0.0, 0.5, 0.5))
+    with pytest.raises(FileNotFoundError):
+        create_masked_video("http://example.invalid/clip.mp4", tmp_path / "m.mp4", tmp_path / "p.jpg",
+                            start_frame=0, end_frame=1, roi=(0, 0, 10, 10), mode="box")
+    with pytest.raises(FileNotFoundError):
+        composite_patch_onto_plate("http://example.invalid/a.mp4", "http://example.invalid/b.mp4",
+                                   tmp_path / "c.mp4", roi=(0, 0, 10, 10), start_frame=0, end_frame=1)
+
+
+def test_mask_dir_preserves_unrelated_user_files(tmp_path):
+    src = _make_synthetic_mp4(tmp_path / "src.mp4", frames=8)
+    mask_dir = tmp_path / "user-masks"
+    mask_dir.mkdir()
+    (mask_dir / "keep.txt").write_text("keep me", encoding="utf-8")
+    Image.new("RGB", (8, 8), (1, 2, 3)).save(mask_dir / "notes.png")
+    Image.new("L", (8, 8), 0).save(mask_dir / "00000099.png")
+    create_masked_video(src, tmp_path / "m.mp4", tmp_path / "p.jpg",
+                        start_frame=1, end_frame=3, roi=(40, 20, 120, 70),
+                        mode="box", mask_dir=mask_dir, work_dir=tmp_path / "w")
+    assert (mask_dir / "keep.txt").read_text(encoding="utf-8") == "keep me"
+    assert (mask_dir / "notes.png").exists()
+    assert not (mask_dir / "00000099.png").exists()
+    assert (mask_dir / "00000002.png").exists()
+
+
+def test_no_leaked_work_dirs_without_work_dir(tmp_path):
+    src = _make_synthetic_mp4(tmp_path / "a.mp4", frames=8)
+    other = _make_synthetic_mp4(tmp_path / "b.mp4", frames=8)
+    create_masked_video(src, tmp_path / "m.mp4", tmp_path / "p.jpg",
+                        start_frame=1, end_frame=3, roi=(40, 20, 120, 70), mode="box")
+    assert not (tmp_path / "_mask_work").exists()
+    composite_patch_onto_plate(src, other, tmp_path / "c.mp4", roi=(40, 20, 120, 70),
+                               start_frame=1, end_frame=3, feather_px=4, temporal_fade=1)
+    assert not (tmp_path / "_comp_work").exists()
+    build_comparison_sheet(src, other, tmp_path / "qc.jpg", [0, 4])
+    assert not (tmp_path / "_qc_tmp").exists()
+    assert not list(tmp_path.glob(".legends_seedance_tmp_*"))
+
+
+def test_compile_side_profile_readme_example(capsys):
+    rc = main(["compile", "--template", "side-profile", "--new", "the subject",
+               "--lighting", "Match the soft window light."])
+    data = json.loads(capsys.readouterr().out)
+    assert rc == 0 and data["lint"]["ok"]
+    assert "Match the soft window light." in data["prompt"]
+    assert "90 degree side profile" in data["prompt"]
+
+
+def test_compile_forwards_model_and_max_chars(capsys):
+    rc = main(["compile", "--template", "surgical", "--old", "the green masked region",
+               "--new", "a natural hand", "--lighting", "Match the window light of @Video1.",
+               "--physics", "Fingers grip the rim.", "--preserve", "Keep the table unchanged.",
+               "--masked", "--model", "2.0", "--max-chars", "50"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["lint"]["model"] == "2.0" and data["lint"]["max_chars"] == 50
+    assert rc == 2
+
+
+def test_compile_surgical_missing_old_clean_exit(capsys):
+    assert main(["compile", "--template", "surgical", "--new", "a natural hand"]) == 2
+    assert "--old" in capsys.readouterr().err
+
+
+def test_input_output_same_path_rejected(tmp_path):
+    src = _make_synthetic_mp4(tmp_path / "same.mp4", frames=8)
+    before = src.stat().st_size
+    with pytest.raises(ValueError, match="Input and output paths must differ"):
+        strip_audio_copy(src, src)
+    with pytest.raises(ValueError, match="Input and output paths must differ"):
+        create_masked_video(src, src, tmp_path / "p.jpg", start_frame=0, end_frame=1,
+                            roi=(0, 0, 10, 10), mode="box")
+    with pytest.raises(ValueError, match="Input and output paths must differ"):
+        composite_patch_onto_plate(src, src, src, roi=(0, 0, 10, 10), start_frame=0, end_frame=1)
+    img = tmp_path / "img.png"
+    Image.new("RGB", (40, 40), (9, 9, 9)).save(img)
+    with pytest.raises(ValueError, match="Input and output paths must differ"):
+        crop_borderless_macro(img, img, (0.0, 0.0, 0.5, 0.5))
+    assert src.stat().st_size == before
+
+
+def test_refcard_missing_args_clean_exit(tmp_path, capsys):
+    assert main(["refcard", "crop", "--out", str(tmp_path / "x.png")]) == 2
+    assert "error" in capsys.readouterr().err
+    assert main(["refcard", "two-panel", "--left", "a.png", "--out", str(tmp_path / "x.png")]) == 2
+    capsys.readouterr()
+    assert main(["refcard", "strip-audio", "--out", str(tmp_path / "x.mp4")]) == 2
+    capsys.readouterr()
+
+
+def test_cli_called_process_error_clean_exit(tmp_path, capsys):
+    bad = tmp_path / "not-video.mp4"
+    bad.write_text("not a video", encoding="utf-8")
+    assert main(["probe", str(bad)]) == 1
+    err = capsys.readouterr().err
+    assert "error" in err and "Traceback" not in err
+
+
+def test_qc_frames_clamped_on_short_clip(tmp_path):
+    left = _make_synthetic_mp4(tmp_path / "l.mp4", frames=12)
+    right = _make_synthetic_mp4(tmp_path / "r.mp4", frames=12)
+    sheet = build_comparison_sheet(left, right, tmp_path / "sheet.jpg", [0, 24, 48, 72])
+    assert sheet.exists()
+    with Image.open(sheet) as _sheet_im:
+        assert _sheet_im.size == (1280, 1440)

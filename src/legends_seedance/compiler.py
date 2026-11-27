@@ -95,7 +95,8 @@ def compile_creative_edit(spec: CreativeEditSpec) -> str:
     return "\n\n".join(parts).strip()
 
 
-def compile_side_profile_lock(subject: str, action: str, *, video_tag: str = "@Video1",
+def compile_side_profile_lock(subject: str, action: str, *, lighting: str = "",
+                              video_tag: str = "@Video1",
                               image_tag: str = "@Image1") -> str:
     """Anti-frontal-pull preset: locks a true 90 degree side profile.
 
@@ -103,10 +104,12 @@ def compile_side_profile_lock(subject: str, action: str, *, video_tag: str = "@V
     on the left, clean side profile on the right). Reference cards must
     stay 16:9 and borderless so the model does not drop or crop them.
     """
+    lighting_part = f"{lighting} " if lighting else ""
     return (
         f"Edit {video_tag}. Replace the subject with {subject} from {image_tag}, "
         f"locked at an exact 90 degree side profile, one ear visible, nose pointing "
         f"fully to frame edge, no three-quarter turn toward camera. {action} "
+        f"{lighting_part}"
         f"Hold the strict side profile through the whole shot. "
         f"Keep camera position, framing, lighting, and background from {video_tag} unchanged. "
         f"{image_tag} defines appearance only."
