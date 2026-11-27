@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "legends-seedance"
+version = "0.1.0"
+description = "Generalist VFX and prompt kit for ByteDance Seedance 2.0 and 2.5: probe, lint, compile, mask, refcard, composite, finish"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "avalonreset", email = "avalonreset@gmail.com" }]
+keywords = ["seedance", "video-edit", "vfx", "prompt-linting", "sam2", "rife", "compositing"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Video",
+]
+dependencies = [
+    "numpy>=1.24",
+    "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+opencv = ["opencv-python-headless>=4.9"]
+sam2 = ["torch>=2.3", "transformers>=4.46", "opencv-python-headless>=4.9"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+legends-seedance = "legends_seedance.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
