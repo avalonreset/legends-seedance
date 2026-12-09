@@ -43,9 +43,9 @@ Dreamina, TopView, or any other Seedance host.
 cto-legends install legends-seedance --apply
 
 # Standalone from the tagged GitHub release
-pip install "legends-seedance @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"
-pip install "legends-seedance[opencv] @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"  # optional fast dilation
-pip install "legends-seedance[sam2] @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"    # optional SAM 2.1 tracking
+pip install "legends-seedance @ git+https://github.com/avalonreset/legends-seedance@v0.1.1"
+pip install "legends-seedance[opencv] @ git+https://github.com/avalonreset/legends-seedance@v0.1.1"  # optional fast dilation
+pip install "legends-seedance[sam2] @ git+https://github.com/avalonreset/legends-seedance@v0.1.1"    # optional SAM 2.1 tracking
 
 # From a checkout, with tests
 pip install -e ".[dev]"

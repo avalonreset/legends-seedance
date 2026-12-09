@@ -4,7 +4,11 @@ All notable changes to `legends-seedance` are recorded here.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
 ### Added
+
+- Peer legal and hygiene files: `NOTICE`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, `MANIFEST.in` (the sdist now carries `routes.json`, `scripts/`, `docs/`, `skills/` and the legal files) and `docs/router-provenance.json` (vendored router skill pinned to `.legends-router-pin` with its sha256).
 
 - `doctor --offline`: compatibility flag matching peer modules; the JSON report now states `mode: offline` and `network: false`.
 - `scripts/check_release.py`: stdlib only offline release gate (hygiene, fingerprints, secret files, offline runtime, version parity, CLI contract and routes drift, agent recipe readiness, links, brand assets).

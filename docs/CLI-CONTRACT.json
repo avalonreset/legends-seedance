@@ -1,7 +1,7 @@
 {
   "contract_version": 1,
   "tool": "legends-seedance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "entries": [
     "python -m legends_seedance",
     "legends-seedance -> legends_seedance.cli:main"

@@ -1,7 +1,7 @@
 {
   "schema": "legends.routes/v1",
   "module": "legends-seedance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "read_only": false,
   "default_read_only": true,
   "network": false,

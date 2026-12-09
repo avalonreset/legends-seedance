@@ -466,7 +466,7 @@ def test_repo_hygiene_no_private_leaks_or_dashes():
 def test_license_and_version():
     assert "Copyright (c) 2026 AVALON RESET LLC" in (ROOT / "LICENSE").read_text(encoding="utf-8")
     import legends_seedance
-    assert legends_seedance.__version__ == "0.1.0"
+    assert legends_seedance.__version__ == "0.1.1"
 
 
 # --- Carbon Pass 1 regression tests ---
@@ -604,4 +604,4 @@ def test_module_contract_shape():
     pin = (ROOT / ".legends-router-pin").read_text(encoding="utf-8").strip()
     assert len(pin) == 40 and all(c in "0123456789abcdef" for c in pin)
     assert "Agent setup (via `cto-legends`)" in (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "## [0.1.0]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [0.1.1]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

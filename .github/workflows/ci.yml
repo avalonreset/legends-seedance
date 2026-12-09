@@ -69,6 +69,6 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           set -e
-          python -c "import legends_seedance, sys; print(legends_seedance.__version__); sys.exit(0 if legends_seedance.__version__ == '0.1.0' else 1)"
+          python -c "import legends_seedance, sys; print(legends_seedance.__version__); sys.exit(0 if legends_seedance.__version__ == '0.1.1' else 1)"
           legends-seedance doctor --json
           python -m legends_seedance doctor --json
