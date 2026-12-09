@@ -309,6 +309,7 @@ def test_dilate_fallback_or_opencv():
     assert d[25, 28] and d.sum() > 1
 
 
+@pytest.mark.requires_ffmpeg
 def test_masked_video_color_red(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "src.mp4", frames=12, red_box=True)
     res = create_masked_video(src, tmp_path / "masked.mp4", tmp_path / "preview.jpg",
@@ -318,6 +319,7 @@ def test_masked_video_color_red(tmp_path):
     assert pathlib.Path(res.masked_video).exists() and pathlib.Path(res.preview_sheet).exists()
 
 
+@pytest.mark.requires_ffmpeg
 def test_masked_video_box_with_masklets(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "src2.mp4", frames=8)
     res = create_masked_video(src, tmp_path / "m.mp4", tmp_path / "p.jpg",
@@ -349,6 +351,7 @@ def test_compositor_video(tmp_path):
     assert probe_media(tmp_path / "comp.mp4").frames == 12
 
 
+@pytest.mark.requires_ffmpeg
 def test_compositor_frame_mismatch(tmp_path):
     base = _make_synthetic_mp4(tmp_path / "b2.mp4", frames=8)
     patch = _make_synthetic_mp4(tmp_path / "p2.mp4", frames=6)
@@ -498,6 +501,7 @@ def test_url_and_concat_inputs_rejected(tmp_path):
                                    tmp_path / "c.mp4", roi=(0, 0, 10, 10), start_frame=0, end_frame=1)
 
 
+@pytest.mark.requires_ffmpeg
 def test_mask_dir_preserves_unrelated_user_files(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "src.mp4", frames=8)
     mask_dir = tmp_path / "user-masks"
@@ -514,6 +518,7 @@ def test_mask_dir_preserves_unrelated_user_files(tmp_path):
     assert (mask_dir / "00000002.png").exists()
 
 
+@pytest.mark.requires_ffmpeg
 def test_no_leaked_work_dirs_without_work_dir(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "a.mp4", frames=8)
     other = _make_synthetic_mp4(tmp_path / "b.mp4", frames=8)
@@ -552,6 +557,7 @@ def test_compile_surgical_missing_old_clean_exit(capsys):
     assert "--old" in capsys.readouterr().err
 
 
+@pytest.mark.requires_ffmpeg
 def test_input_output_same_path_rejected(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "same.mp4", frames=8)
     before = src.stat().st_size

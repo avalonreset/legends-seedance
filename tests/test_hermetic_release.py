@@ -437,3 +437,20 @@ def test_check_release_strict_turns_warnings_into_failure(tmp_path):
     if gate.warn_count():
         assert gate_mod.main(["--root", str(root), "--strict"]) == 1
     assert gate_mod.main(["--root", str(root)]) == 0
+
+
+def test_every_ffmpeg_dependent_test_is_marked():
+    """Tests that build clips via ffmpeg must carry requires_ffmpeg so an ffmpeg-less box skips them."""
+    import ast
+    from pathlib import Path
+
+    suite = Path(__file__).with_name("test_legends_seedance.py")
+    tree = ast.parse(suite.read_text(encoding="utf-8"))
+    unmarked = []
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or not node.name.startswith("test"):
+            continue
+        marked = any("requires_ffmpeg" in ast.unparse(d) for d in node.decorator_list)
+        if "_make_synthetic_mp4" in ast.unparse(node) and not marked:
+            unmarked.append(node.name)
+    assert unmarked == [], f"add @pytest.mark.requires_ffmpeg to: {unmarked}"
