@@ -32,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 opencv = ["opencv-python-headless>=4.9"]
-sam2 = ["torch>=2.3", "transformers>=4.46", "opencv-python-headless>=4.9"]
+sam2 = ["torch>=2.3", "transformers>=4.56", "opencv-python-headless>=4.9"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

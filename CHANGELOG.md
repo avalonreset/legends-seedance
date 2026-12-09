@@ -15,6 +15,11 @@ All notable changes to `legends-seedance` are recorded here.
 - `docs/CLI-CONTRACT.json` and `routes.json` (`legends.routes/v1`): pinned command surface, $0 offline routes and Seedance model bounds.
 - Hermetic test tier: ffmpeg, ffprobe and RIFE fully mocked, sockets blocked; real media tests carry `requires_ffmpeg` and skip cleanly when the binaries are absent (`LEGENDS_SEEDANCE_REQUIRE_FFMPEG=1` forbids skipping in CI).
 
+### Fixed
+
+- The `[sam2]` extra now requires `transformers>=4.56`, the first release with `Sam2VideoModel`.
+- `PRIVACY.md` and README now state what the optional SAM 2.1 mode sends to Hugging Face and where intermediate frames are kept; `THIRD_PARTY_NOTICES.md` names each upstream license precisely.
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

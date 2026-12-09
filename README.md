@@ -18,7 +18,8 @@ Install or update legends-seedance via cto-legends (https://github.com/avalonres
 
 Generalist VFX and prompt kit for ByteDance Seedance 2.0 and 2.5.
 Runs locally on Windows, macOS, and Linux. No credentials, no network
-calls: it prepares, lints, masks, composites, and finishes clips so
+calls in the core commands (the optional SAM 2.1 mode fetches model weights
+from Hugging Face): it prepares, lints, masks, composites, and finishes clips so
 every paid generation on any host starts from a clean input.
 
 Works with BytePlus ModelArk, fal.ai, Replicate, WaveSpeedAI,
