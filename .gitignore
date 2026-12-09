@@ -17,5 +17,12 @@ Thumbs.db
 _mask_work/
 _comp_work/
 
+# Secrets never ship (this kit needs no keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # House artwork is tracked
 !assets/*.png

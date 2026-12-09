@@ -56,6 +56,7 @@ def _codes(rep):
 
 # --- doctor ---
 
+@pytest.mark.requires_ffmpeg
 def test_doctor_core_ready():
     d = run_doctor()
     assert d["core_ready"] is True
@@ -63,6 +64,7 @@ def test_doctor_core_ready():
     assert d["numpy"]["ok"] and d["pillow"]["ok"]
 
 
+@pytest.mark.requires_ffmpeg
 def test_doctor_has_hints_and_ready_commands():
     d = run_doctor()
     assert d["ready_commands"]["probe"] is True
@@ -70,6 +72,7 @@ def test_doctor_has_hints_and_ready_commands():
     assert isinstance(d["hints"], list)
 
 
+@pytest.mark.requires_ffmpeg
 def test_doctor_cli_json_exit_zero(capsys):
     assert main(["doctor", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
@@ -106,6 +109,7 @@ def test_cost_estimator():
     assert estimate_cost(4.0, "480p") < estimate_cost(4.0, "720p")
 
 
+@pytest.mark.requires_ffmpeg
 def test_probe_synthetic(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "a.mp4", frames=24)
     pr = probe_media(src, model="2.5")
@@ -114,12 +118,14 @@ def test_probe_synthetic(tmp_path):
     assert pr.needs_pre_stretch and pr.file_size_mb > 0
 
 
+@pytest.mark.requires_ffmpeg
 def test_probe_model_20(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "b.mp4", frames=24)
     pr = probe_media(src, model="2.0")
     assert pr.max_seconds == 15.0 and pr.max_refs == 12
 
 
+@pytest.mark.requires_ffmpeg
 def test_probe_cli_json(tmp_path, capsys):
     src = _make_synthetic_mp4(tmp_path / "c.mp4", frames=12)
     assert main(["probe", str(src), "--model", "2.0", "--json"]) == 0
@@ -303,6 +309,7 @@ def test_dilate_fallback_or_opencv():
     assert d[25, 28] and d.sum() > 1
 
 
+@pytest.mark.requires_ffmpeg
 def test_masked_video_color_red(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "src.mp4", frames=12, red_box=True)
     res = create_masked_video(src, tmp_path / "masked.mp4", tmp_path / "preview.jpg",
@@ -312,6 +319,7 @@ def test_masked_video_color_red(tmp_path):
     assert pathlib.Path(res.masked_video).exists() and pathlib.Path(res.preview_sheet).exists()
 
 
+@pytest.mark.requires_ffmpeg
 def test_masked_video_box_with_masklets(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "src2.mp4", frames=8)
     res = create_masked_video(src, tmp_path / "m.mp4", tmp_path / "p.jpg",
@@ -332,6 +340,7 @@ def test_compositor_alpha_and_temporal():
     assert temporal_weight(9, 3, 8, 2) == 0.0
 
 
+@pytest.mark.requires_ffmpeg
 def test_compositor_video(tmp_path):
     base = _make_synthetic_mp4(tmp_path / "base.mp4", frames=12, color=(15, 25, 35))
     patch = _make_synthetic_mp4(tmp_path / "patch.mp4", frames=12, color=(200, 180, 40))
@@ -342,6 +351,7 @@ def test_compositor_video(tmp_path):
     assert probe_media(tmp_path / "comp.mp4").frames == 12
 
 
+@pytest.mark.requires_ffmpeg
 def test_compositor_frame_mismatch(tmp_path):
     base = _make_synthetic_mp4(tmp_path / "b2.mp4", frames=8)
     patch = _make_synthetic_mp4(tmp_path / "p2.mp4", frames=6)
@@ -369,6 +379,7 @@ def test_refcard_two_panel_is_169(tmp_path):
         assert _card_im.size == (1600, 900)
 
 
+@pytest.mark.requires_ffmpeg
 def test_refcard_strip_audio_and_cli(tmp_path, capsys):
     src = _make_synthetic_mp4(tmp_path / "s.mp4", frames=8)
     assert main(["refcard", "strip-audio", "--input", str(src), "--out", str(tmp_path / "sil.mp4"), "--json"]) == 0
@@ -378,6 +389,7 @@ def test_refcard_strip_audio_and_cli(tmp_path, capsys):
 
 # --- finish / RIFE discovery ---
 
+@pytest.mark.requires_ffmpeg
 def test_rife_status_shape():
     s = rife_status()
     assert "binary" in s and s["ffmpeg_minterpolate_fallback"] is True
@@ -396,6 +408,7 @@ def test_rife_missing_returns_none_or_path():
     assert result is None or pathlib.Path(result).is_file()
 
 
+@pytest.mark.requires_ffmpeg
 def test_finish_ffmpeg_fallback_exact_frames(tmp_path, capsys):
     src = _make_synthetic_mp4(tmp_path / "raw.mp4", frames=12)
     out = tmp_path / "final.mp4"
@@ -403,6 +416,7 @@ def test_finish_ffmpeg_fallback_exact_frames(tmp_path, capsys):
     assert res.frames == 18
 
 
+@pytest.mark.requires_ffmpeg
 def test_finish_same_frame_count(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "raw2.mp4", frames=10)
     res = rife_retime_video(src, tmp_path / "f2.mp4", 10, work_dir=tmp_path / "fw2")
@@ -426,6 +440,7 @@ def test_parser_has_all_commands():
         assert cmd in subs
 
 
+@pytest.mark.requires_ffmpeg
 def test_module_entry_doctor():
     proc = subprocess.run([sys.executable, "-m", "legends_seedance.cli", "doctor", "--json"],
                           capture_output=True, text=True)
@@ -454,11 +469,12 @@ def test_repo_hygiene_no_private_leaks_or_dashes():
 def test_license_and_version():
     assert "Copyright (c) 2026 AVALON RESET LLC" in (ROOT / "LICENSE").read_text(encoding="utf-8")
     import legends_seedance
-    assert legends_seedance.__version__ == "0.1.0"
+    assert legends_seedance.__version__ == "0.1.1"
 
 
 # --- Carbon Pass 1 regression tests ---
 
+@pytest.mark.requires_ffmpeg
 def test_leading_dash_filename_probe_and_strip(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "-dash.mp4", frames=12)
     assert probe_media(src).frames == 12
@@ -485,6 +501,7 @@ def test_url_and_concat_inputs_rejected(tmp_path):
                                    tmp_path / "c.mp4", roi=(0, 0, 10, 10), start_frame=0, end_frame=1)
 
 
+@pytest.mark.requires_ffmpeg
 def test_mask_dir_preserves_unrelated_user_files(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "src.mp4", frames=8)
     mask_dir = tmp_path / "user-masks"
@@ -501,6 +518,7 @@ def test_mask_dir_preserves_unrelated_user_files(tmp_path):
     assert (mask_dir / "00000002.png").exists()
 
 
+@pytest.mark.requires_ffmpeg
 def test_no_leaked_work_dirs_without_work_dir(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "a.mp4", frames=8)
     other = _make_synthetic_mp4(tmp_path / "b.mp4", frames=8)
@@ -539,6 +557,7 @@ def test_compile_surgical_missing_old_clean_exit(capsys):
     assert "--old" in capsys.readouterr().err
 
 
+@pytest.mark.requires_ffmpeg
 def test_input_output_same_path_rejected(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "same.mp4", frames=8)
     before = src.stat().st_size
@@ -573,6 +592,7 @@ def test_cli_called_process_error_clean_exit(tmp_path, capsys):
     assert "error" in err and "Traceback" not in err
 
 
+@pytest.mark.requires_ffmpeg
 def test_qc_frames_clamped_on_short_clip(tmp_path):
     left = _make_synthetic_mp4(tmp_path / "l.mp4", frames=12)
     right = _make_synthetic_mp4(tmp_path / "r.mp4", frames=12)
@@ -590,4 +610,4 @@ def test_module_contract_shape():
     pin = (ROOT / ".legends-router-pin").read_text(encoding="utf-8").strip()
     assert len(pin) == 40 and all(c in "0123456789abcdef" for c in pin)
     assert "Agent setup (via `cto-legends`)" in (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "## [0.1.0]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [0.1.1]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

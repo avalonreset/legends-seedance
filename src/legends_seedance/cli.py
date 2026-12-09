@@ -259,6 +259,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     sd = sub.add_parser("doctor", help="Offline environment readiness check")
     sd.add_argument("--json", action="store_true", help="Print structured JSON")
+    sd.add_argument("--offline", action="store_true",
+                    help="No-op compatibility flag; doctor is always offline")
     sd.set_defaults(func=_cmd_doctor)
 
     sp = sub.add_parser("probe", help="Inspect video frames, fps, audio, model bounds, and credit estimate")

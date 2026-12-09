@@ -39,9 +39,22 @@ jobs:
           set -e
           python -m pip install --upgrade pip
           python -m pip install "numpy>=1.24" "Pillow>=10.0" "pytest>=8.0"
+      - name: Release gate (offline, stdlib only)
+        shell: bash
+        run: python scripts/check_release.py
       - name: Unit tests (warnings are errors)
         shell: bash
+        env:
+          LEGENDS_SEEDANCE_REQUIRE_FFMPEG: "1"
         run: PYTHONPATH=src python -m pytest -W error -q
+      - name: Hermetic tier without ffmpeg on PATH
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/noffmpeg"
+          ln -sf "$(command -v python)" "$RUNNER_TEMP/noffmpeg/python"
+          PATH="$RUNNER_TEMP/noffmpeg" PYTHONPATH=src python -m pytest -W error -q tests/test_hermetic_release.py
       - name: Build wheel and sdist
         shell: bash
         run: |
@@ -56,6 +69,6 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           set -e
-          python -c "import legends_seedance, sys; print(legends_seedance.__version__); sys.exit(0 if legends_seedance.__version__ == '0.1.0' else 1)"
+          python -c "import legends_seedance, sys; print(legends_seedance.__version__); sys.exit(0 if legends_seedance.__version__ == '0.1.1' else 1)"
           legends-seedance doctor --json
           python -m legends_seedance doctor --json

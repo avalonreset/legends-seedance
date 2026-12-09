@@ -18,7 +18,8 @@ Install or update legends-seedance via cto-legends (https://github.com/avalonres
 
 Generalist VFX and prompt kit for ByteDance Seedance 2.0 and 2.5.
 Runs locally on Windows, macOS, and Linux. No credentials, no network
-calls: it prepares, lints, masks, composites, and finishes clips so
+calls in the core commands (the optional SAM 2.1 mode fetches model weights
+from Hugging Face): it prepares, lints, masks, composites, and finishes clips so
 every paid generation on any host starts from a clean input.
 
 Works with BytePlus ModelArk, fal.ai, Replicate, WaveSpeedAI,
@@ -43,9 +44,9 @@ Dreamina, TopView, or any other Seedance host.
 cto-legends install legends-seedance --apply
 
 # Standalone from the tagged GitHub release
-pip install "legends-seedance @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"
-pip install "legends-seedance[opencv] @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"  # optional fast dilation
-pip install "legends-seedance[sam2] @ git+https://github.com/avalonreset/legends-seedance@v0.1.0"    # optional SAM 2.1 tracking
+pip install "legends-seedance @ git+https://github.com/avalonreset/legends-seedance@v0.1.1"
+pip install "legends-seedance[opencv] @ git+https://github.com/avalonreset/legends-seedance@v0.1.1"  # optional fast dilation
+pip install "legends-seedance[sam2] @ git+https://github.com/avalonreset/legends-seedance@v0.1.1"    # optional SAM 2.1 tracking
 
 # From a checkout, with tests
 pip install -e ".[dev]"

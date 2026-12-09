@@ -1,0 +1,280 @@
+{
+  "contract_version": 1,
+  "tool": "legends-seedance",
+  "version": "0.1.1",
+  "entries": [
+    "python -m legends_seedance",
+    "legends-seedance -> legends_seedance.cli:main"
+  ],
+  "runtime": {
+    "language": "Python 3.10+ with numpy and Pillow",
+    "external_binaries": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "optional": [
+      "rife-ncnn-vulkan (LEGENDS_SEEDANCE_RIFE_BIN)",
+      "opencv extra",
+      "sam2 extra"
+    ],
+    "network": "none: no generation calls, no uploads, no API keys",
+    "license": "MIT"
+  },
+  "model_bounds": {
+    "2.0": {
+      "max_seconds": 15.0,
+      "max_refs": 12,
+      "max_images": 9,
+      "max_videos": 3,
+      "max_audio": 3
+    },
+    "2.5": {
+      "max_seconds": 30.0,
+      "max_refs": 50,
+      "max_images": 30,
+      "max_videos": 10,
+      "max_audio": 10
+    }
+  },
+  "commands": {
+    "doctor": {
+      "help": "Offline environment readiness check",
+      "positionals": [],
+      "flags": [
+        "--json",
+        "--offline"
+      ],
+      "requires": [],
+      "optional": [],
+      "writes_local_files": false,
+      "network": false,
+      "exit_codes": {
+        "0": "core ready",
+        "1": "core not ready",
+        "2": "usage error"
+      }
+    },
+    "probe": {
+      "help": "Inspect video frames, fps, audio, model bounds, and credit estimate",
+      "positionals": [
+        "video"
+      ],
+      "flags": [
+        "--json",
+        "--model"
+      ],
+      "requires": [
+        "ffprobe"
+      ],
+      "optional": [],
+      "writes_local_files": false,
+      "network": false,
+      "exit_codes": {
+        "0": "success",
+        "1": "runtime error (missing input, ffmpeg failure)",
+        "2": "usage error"
+      }
+    },
+    "lint": {
+      "help": "Audit a Seedance 2.5 prompt for pass-through risks, token traps, and inline tags",
+      "positionals": [],
+      "flags": [
+        "--ban",
+        "--json",
+        "--masked",
+        "--max-chars",
+        "--mode",
+        "--model",
+        "--prompt-file",
+        "--silent",
+        "--text"
+      ],
+      "requires": [],
+      "optional": [],
+      "writes_local_files": false,
+      "network": false,
+      "exit_codes": {
+        "0": "prompt passes",
+        "1": "runtime error",
+        "2": "lint failed or usage error"
+      }
+    },
+    "mask": {
+      "help": "Create a surgical high-contrast inpaint masked MP4 to break Seedance pass-through",
+      "positionals": [],
+      "flags": [
+        "--all-blobs",
+        "--color",
+        "--color-tolerance",
+        "--dilate",
+        "--end-frame",
+        "--fps",
+        "--json",
+        "--keyframe",
+        "--mask-dir",
+        "--mode",
+        "--neg-points",
+        "--out",
+        "--pos-points",
+        "--preview",
+        "--red-delta",
+        "--red-min",
+        "--red-ratio",
+        "--roi",
+        "--sam2-model",
+        "--start-frame",
+        "--target-rgb",
+        "--video",
+        "--work-dir"
+      ],
+      "requires": [
+        "ffmpeg",
+        "numpy",
+        "pillow"
+      ],
+      "optional": [
+        "opencv",
+        "sam2"
+      ],
+      "writes_local_files": true,
+      "network": false,
+      "exit_codes": {
+        "0": "success",
+        "1": "runtime error (missing input, ffmpeg failure)",
+        "2": "usage error"
+      }
+    },
+    "composite": {
+      "help": "Feather-composite an AI-repaired ROI patch back onto an approved master plate",
+      "positionals": [],
+      "flags": [
+        "--audio-wav",
+        "--base",
+        "--end-frame",
+        "--feather",
+        "--fps",
+        "--json",
+        "--mask-dilate",
+        "--mask-dir",
+        "--out",
+        "--patch",
+        "--roi",
+        "--start-frame",
+        "--temporal-fade",
+        "--work-dir"
+      ],
+      "requires": [
+        "ffmpeg",
+        "numpy",
+        "pillow"
+      ],
+      "optional": [],
+      "writes_local_files": true,
+      "network": false,
+      "exit_codes": {
+        "0": "success",
+        "1": "runtime error (missing input, ffmpeg failure)",
+        "2": "usage error"
+      }
+    },
+    "finish": {
+      "help": "RIFE-retime raw output to exact target frames, restore untouched WAV, and build QC sheet",
+      "positionals": [],
+      "flags": [
+        "--audio-wav",
+        "--compare-with",
+        "--crf",
+        "--fps",
+        "--json",
+        "--left-label",
+        "--out",
+        "--qc-frames",
+        "--qc-roi",
+        "--qc-sheet",
+        "--raw",
+        "--retime-backend",
+        "--rife-bin",
+        "--rife-dir",
+        "--right-label",
+        "--scale-1080p",
+        "--target-frames",
+        "--work-dir"
+      ],
+      "requires": [
+        "ffmpeg",
+        "pillow"
+      ],
+      "optional": [
+        "rife-ncnn-vulkan"
+      ],
+      "writes_local_files": true,
+      "network": false,
+      "exit_codes": {
+        "0": "success",
+        "1": "runtime error (missing input, ffmpeg failure)",
+        "2": "usage error"
+      }
+    },
+    "refcard": {
+      "help": "Build deterministic reference cards or strip audio cleanly",
+      "positionals": [
+        "action"
+      ],
+      "flags": [
+        "--box",
+        "--input",
+        "--json",
+        "--left",
+        "--out",
+        "--right",
+        "--trim",
+        "--upscale"
+      ],
+      "requires": [
+        "pillow"
+      ],
+      "optional": [
+        "ffmpeg (strip-audio only)"
+      ],
+      "writes_local_files": true,
+      "network": false,
+      "exit_codes": {
+        "0": "success",
+        "1": "runtime error (missing input, ffmpeg failure)",
+        "2": "usage error"
+      }
+    },
+    "compile": {
+      "help": "Compile a tight, verb-first Seedance 2.5 prompt and lint it",
+      "positionals": [],
+      "flags": [
+        "--constraints",
+        "--framing",
+        "--json",
+        "--lighting",
+        "--masked",
+        "--max-chars",
+        "--model",
+        "--new",
+        "--old",
+        "--out",
+        "--physics",
+        "--preserve",
+        "--preserve-letterbox",
+        "--silent",
+        "--template",
+        "--wardrobe",
+        "--window"
+      ],
+      "requires": [],
+      "optional": [],
+      "writes_local_files": true,
+      "network": false,
+      "exit_codes": {
+        "0": "compiled prompt passes lint",
+        "1": "runtime error",
+        "2": "lint failed or usage error"
+      }
+    }
+  }
+}
