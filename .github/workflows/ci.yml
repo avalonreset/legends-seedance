@@ -39,9 +39,22 @@ jobs:
           set -e
           python -m pip install --upgrade pip
           python -m pip install "numpy>=1.24" "Pillow>=10.0" "pytest>=8.0"
+      - name: Release gate (offline, stdlib only)
+        shell: bash
+        run: python scripts/check_release.py
       - name: Unit tests (warnings are errors)
         shell: bash
+        env:
+          LEGENDS_SEEDANCE_REQUIRE_FFMPEG: "1"
         run: PYTHONPATH=src python -m pytest -W error -q
+      - name: Hermetic tier without ffmpeg on PATH
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/noffmpeg"
+          ln -sf "$(command -v python)" "$RUNNER_TEMP/noffmpeg/python"
+          PATH="$RUNNER_TEMP/noffmpeg" PYTHONPATH=src python -m pytest -W error -q tests/test_hermetic_release.py
       - name: Build wheel and sdist
         shell: bash
         run: |

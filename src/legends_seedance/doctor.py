@@ -37,6 +37,8 @@ def run_doctor() -> dict:
     return {
         "ok": core_ready,
         "core_ready": core_ready,
+        "mode": "offline",
+        "network": False,
         "platform": platform.system(),
         "python": {"version": platform.python_version(), "ok": py_ok},
         "ffmpeg": {"path": ffmpeg, "ok": ffmpeg is not None},

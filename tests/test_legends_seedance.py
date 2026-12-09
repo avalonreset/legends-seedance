@@ -56,6 +56,7 @@ def _codes(rep):
 
 # --- doctor ---
 
+@pytest.mark.requires_ffmpeg
 def test_doctor_core_ready():
     d = run_doctor()
     assert d["core_ready"] is True
@@ -63,6 +64,7 @@ def test_doctor_core_ready():
     assert d["numpy"]["ok"] and d["pillow"]["ok"]
 
 
+@pytest.mark.requires_ffmpeg
 def test_doctor_has_hints_and_ready_commands():
     d = run_doctor()
     assert d["ready_commands"]["probe"] is True
@@ -70,6 +72,7 @@ def test_doctor_has_hints_and_ready_commands():
     assert isinstance(d["hints"], list)
 
 
+@pytest.mark.requires_ffmpeg
 def test_doctor_cli_json_exit_zero(capsys):
     assert main(["doctor", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
@@ -106,6 +109,7 @@ def test_cost_estimator():
     assert estimate_cost(4.0, "480p") < estimate_cost(4.0, "720p")
 
 
+@pytest.mark.requires_ffmpeg
 def test_probe_synthetic(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "a.mp4", frames=24)
     pr = probe_media(src, model="2.5")
@@ -114,12 +118,14 @@ def test_probe_synthetic(tmp_path):
     assert pr.needs_pre_stretch and pr.file_size_mb > 0
 
 
+@pytest.mark.requires_ffmpeg
 def test_probe_model_20(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "b.mp4", frames=24)
     pr = probe_media(src, model="2.0")
     assert pr.max_seconds == 15.0 and pr.max_refs == 12
 
 
+@pytest.mark.requires_ffmpeg
 def test_probe_cli_json(tmp_path, capsys):
     src = _make_synthetic_mp4(tmp_path / "c.mp4", frames=12)
     assert main(["probe", str(src), "--model", "2.0", "--json"]) == 0
@@ -332,6 +338,7 @@ def test_compositor_alpha_and_temporal():
     assert temporal_weight(9, 3, 8, 2) == 0.0
 
 
+@pytest.mark.requires_ffmpeg
 def test_compositor_video(tmp_path):
     base = _make_synthetic_mp4(tmp_path / "base.mp4", frames=12, color=(15, 25, 35))
     patch = _make_synthetic_mp4(tmp_path / "patch.mp4", frames=12, color=(200, 180, 40))
@@ -369,6 +376,7 @@ def test_refcard_two_panel_is_169(tmp_path):
         assert _card_im.size == (1600, 900)
 
 
+@pytest.mark.requires_ffmpeg
 def test_refcard_strip_audio_and_cli(tmp_path, capsys):
     src = _make_synthetic_mp4(tmp_path / "s.mp4", frames=8)
     assert main(["refcard", "strip-audio", "--input", str(src), "--out", str(tmp_path / "sil.mp4"), "--json"]) == 0
@@ -378,6 +386,7 @@ def test_refcard_strip_audio_and_cli(tmp_path, capsys):
 
 # --- finish / RIFE discovery ---
 
+@pytest.mark.requires_ffmpeg
 def test_rife_status_shape():
     s = rife_status()
     assert "binary" in s and s["ffmpeg_minterpolate_fallback"] is True
@@ -396,6 +405,7 @@ def test_rife_missing_returns_none_or_path():
     assert result is None or pathlib.Path(result).is_file()
 
 
+@pytest.mark.requires_ffmpeg
 def test_finish_ffmpeg_fallback_exact_frames(tmp_path, capsys):
     src = _make_synthetic_mp4(tmp_path / "raw.mp4", frames=12)
     out = tmp_path / "final.mp4"
@@ -403,6 +413,7 @@ def test_finish_ffmpeg_fallback_exact_frames(tmp_path, capsys):
     assert res.frames == 18
 
 
+@pytest.mark.requires_ffmpeg
 def test_finish_same_frame_count(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "raw2.mp4", frames=10)
     res = rife_retime_video(src, tmp_path / "f2.mp4", 10, work_dir=tmp_path / "fw2")
@@ -426,6 +437,7 @@ def test_parser_has_all_commands():
         assert cmd in subs
 
 
+@pytest.mark.requires_ffmpeg
 def test_module_entry_doctor():
     proc = subprocess.run([sys.executable, "-m", "legends_seedance.cli", "doctor", "--json"],
                           capture_output=True, text=True)
@@ -459,6 +471,7 @@ def test_license_and_version():
 
 # --- Carbon Pass 1 regression tests ---
 
+@pytest.mark.requires_ffmpeg
 def test_leading_dash_filename_probe_and_strip(tmp_path):
     src = _make_synthetic_mp4(tmp_path / "-dash.mp4", frames=12)
     assert probe_media(src).frames == 12
@@ -573,6 +586,7 @@ def test_cli_called_process_error_clean_exit(tmp_path, capsys):
     assert "error" in err and "Traceback" not in err
 
 
+@pytest.mark.requires_ffmpeg
 def test_qc_frames_clamped_on_short_clip(tmp_path):
     left = _make_synthetic_mp4(tmp_path / "l.mp4", frames=12)
     right = _make_synthetic_mp4(tmp_path / "r.mp4", frames=12)

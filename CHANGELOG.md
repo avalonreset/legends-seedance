@@ -2,6 +2,15 @@
 
 All notable changes to `legends-seedance` are recorded here.
 
+## [Unreleased]
+
+### Added
+
+- `doctor --offline`: compatibility flag matching peer modules; the JSON report now states `mode: offline` and `network: false`.
+- `scripts/check_release.py`: stdlib only offline release gate (hygiene, fingerprints, secret files, offline runtime, version parity, CLI contract and routes drift, agent recipe readiness, links, brand assets).
+- `docs/CLI-CONTRACT.json` and `routes.json` (`legends.routes/v1`): pinned command surface, $0 offline routes and Seedance model bounds.
+- Hermetic test tier: ffmpeg, ffprobe and RIFE fully mocked, sockets blocked; real media tests carry `requires_ffmpeg` and skip cleanly when the binaries are absent (`LEGENDS_SEEDANCE_REQUIRE_FFMPEG=1` forbids skipping in CI).
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

@@ -1,0 +1,130 @@
+{
+  "schema": "legends.routes/v1",
+  "module": "legends-seedance",
+  "version": "0.1.0",
+  "read_only": false,
+  "default_read_only": true,
+  "network": false,
+  "auth": {
+    "rule": "none: fully local, no keys"
+  },
+  "upstream_pins": {
+    "seedance_model_bounds": {
+      "2.0": {
+        "max_seconds": 15.0,
+        "max_refs": 12,
+        "max_images": 9,
+        "max_videos": 3,
+        "max_audio": 3
+      },
+      "2.5": {
+        "max_seconds": 30.0,
+        "max_refs": 50,
+        "max_images": 30,
+        "max_videos": 10,
+        "max_audio": 10
+      }
+    }
+  },
+  "routes": [
+    {
+      "command": "doctor",
+      "mode": "offline",
+      "read_only": true,
+      "local_write_only": false,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Offline environment readiness check"
+    },
+    {
+      "command": "doctor --offline",
+      "mode": "offline",
+      "read_only": true,
+      "local_write_only": false,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Alias of doctor; doctor never touches the network."
+    },
+    {
+      "command": "probe",
+      "mode": "offline",
+      "read_only": true,
+      "local_write_only": false,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Inspect video frames, fps, audio, model bounds, and credit estimate"
+    },
+    {
+      "command": "lint",
+      "mode": "offline",
+      "read_only": true,
+      "local_write_only": false,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Audit a Seedance 2.5 prompt for pass-through risks, token traps, and inline tags"
+    },
+    {
+      "command": "mask",
+      "mode": "offline",
+      "read_only": false,
+      "local_write_only": true,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Create a surgical high-contrast inpaint masked MP4 to break Seedance pass-through"
+    },
+    {
+      "command": "composite",
+      "mode": "offline",
+      "read_only": false,
+      "local_write_only": true,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Feather-composite an AI-repaired ROI patch back onto an approved master plate"
+    },
+    {
+      "command": "finish",
+      "mode": "offline",
+      "read_only": false,
+      "local_write_only": true,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "RIFE-retime raw output to exact target frames, restore untouched WAV, and build QC sheet"
+    },
+    {
+      "command": "refcard",
+      "mode": "offline",
+      "read_only": false,
+      "local_write_only": true,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Build deterministic reference cards or strip audio cleanly"
+    },
+    {
+      "command": "compile",
+      "mode": "offline",
+      "read_only": false,
+      "local_write_only": true,
+      "network": false,
+      "auth": "none",
+      "cost_tag": "$0",
+      "cost_usd": 0,
+      "description": "Compile a tight, verb-first Seedance 2.5 prompt and lint it"
+    }
+  ]
+}
