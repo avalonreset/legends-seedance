@@ -6,6 +6,8 @@
 
 **Local prep, prompt linting, masking, plate compositing and exact frame finishing for ByteDance Seedance 2.0 and 2.5, built for coding agents.**
 
+**Specification & agent guide:** [cto-legends.com/modules/legends-seedance](https://cto-legends.com/modules/legends-seedance)
+
 ## `>_ agent handoff`
 
 Paste this into your coding agent, then talk to it in plain english about the shot you want to fix.
